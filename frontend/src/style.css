@@ -1,0 +1,830 @@
+/* ===================================================================
+   IdealistaToolkit — UI styles
+   Design tokens follow UI_MOCKUP.md (BRIEFING.md & TECHNICAL_SPEC.md).
+   No external CSS framework — every class below is explicit.
+   =================================================================== */
+
+:root {
+  /* Colors */
+  --bg-primary:    #F8FAFC;
+  --bg-card:       #FFFFFF;
+  --bg-input:      #F1F5F9;
+  --bg-sidebar:    #F1F5F9;
+  --border:        #E2E8F0;
+
+  --text-primary:   #0F172A;
+  --text-secondary: #64748B;
+  --text-muted:     #94A3B8;
+
+  --accent:        #3B82F6;
+  --accent-hover:  #2563EB;
+  --accent-light:  #DBEAFE;
+
+  --success:       #10B981;
+  --warning:       #F59E0B;
+  --error:         #EF4444;
+
+  /* Progress bar fill — gray per owner spec (Fase 3.1, 23-05-2026).
+     Was --accent; #9CA3AF = Tailwind gray-400, distinct from bg/border but not
+     too dark. */
+  --progress-fill-color: #9CA3AF;
+
+  --shadow-sm:     0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md:     0 4px 6px rgba(0, 0, 0, 0.07);
+
+  --radius-sm:     6px;
+  --radius-md:     10px;
+  --radius-lg:     14px;
+
+  /* Spacing scale */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  24px;
+  --space-6:  32px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+button { font-family: inherit; font-size: inherit; cursor: pointer; }
+input  { font-family: inherit; font-size: inherit; }
+input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== App shell — two-column layout ===== */
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  height: 100vh;
+}
+
+/* ===== Main panel ===== */
+.main {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.app-header h1 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+.app-icon {
+  /* Logo V3 ships its own colors (blue + light blue + white text-lines), so
+     no background tint or currentColor. Slight larger render than before
+     since the SVG is fully multi-color and benefits from the extra space. */
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+}
+.app-icon svg { width: 32px; height: 32px; display: block; }
+.app-version {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.main-content {
+  /* Mirror the sidebar's pattern (flex: 1 + overflow-y: auto). The 0% basis
+     of `flex: 1` is what lets `overflow-y: auto` actually engage; with a
+     `basis: auto` the natural cards push past the visible area without
+     triggering a scrollbar. */
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ===== Cards ===== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  /* Critical: in a flex column parent (`.main-content`), the default
+     `flex-shrink: 1` lets cards compress and clip their inner button.
+     Setting flex-shrink: 0 keeps each card at its natural height; the
+     parent's overflow-y: auto then becomes the scroll mechanism. */
+  flex-shrink: 0;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Slightly tighter than space-4/space-5 (per owner Fase 3.1 — reducir un
+     poco los espacios verticales sin cambiar el aspecto general). */
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.card-body {
+  /* Reduced from space-5/space-4 to compact vertical rhythm without
+     changing the overall look (Fase 3.1). */
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.disabled-section { opacity: 0.6; }
+
+/* ===== Badges ===== */
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.badge-active  { background: var(--accent-light); color: var(--accent-hover); }
+.badge-pending { background: #F1F5F9; color: var(--text-muted); }
+
+/* ===== Form fields ===== */
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.field > label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--error);
+}
+.hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+input[type="text"], input[type="password"] {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--text-primary);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+input[type="text"]:focus, input[type="password"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+input.error { border-color: var(--error); }
+input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.input-with-button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+}
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 500;
+  transition: background 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+  min-height: 40px;
+  flex-shrink: 0; /* never let a flexbox parent compress the button height */
+}
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  /* Don't stretch to fill flex-column parents — keep the button at the
+     natural width of its label (Fase 3.1 owner spec — botones del ancho
+     del texto). */
+  align-self: flex-start;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.btn-primary:disabled {
+  background: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.btn-secondary {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-input);
+}
+.btn-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.btn-tertiary {
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding: 6px 12px;
+}
+.btn-tertiary:hover:not(:disabled) { color: var(--accent); }
+
+.btn-icon {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+.btn-icon:hover { color: var(--accent); border-color: var(--accent); }
+.btn-icon svg  { width: 18px; height: 18px; }
+
+.btn-text {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  font-size: 11px;
+  padding: 4px 8px;
+}
+.btn-text:hover { color: var(--accent); }
+
+/* Spinner inside .btn */
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.btn-secondary .btn-spinner {
+  border-color: rgba(0, 0, 0, 0.15);
+  border-top-color: var(--text-primary);
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== Progress bar ===== */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.progress-bar {
+  height: 6px;
+  background: var(--bg-input);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  /* Gray per owner spec (was --accent). See --progress-fill-color in :root. */
+  background: var(--progress-fill-color);
+  transition: width 200ms ease;
+}
+.progress-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.sidebar-header svg { width: 16px; height: 16px; }
+.sidebar-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.sidebar-version {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ===== Sidebar cards ===== */
+.side-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-shrink: 0; /* same protection as .card — prevent compression in a flex column */
+}
+.side-card h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ===== Status dot + text ===== */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.status-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+.status[data-state="ok"]      .status-dot { background: var(--success); }
+.status[data-state="ok"]      .status-text { color: var(--success); }
+.status[data-state="warning"] .status-dot { background: var(--warning); }
+.status[data-state="warning"] .status-text { color: var(--warning); }
+.status[data-state="error"]   .status-dot { background: var(--error); }
+.status[data-state="error"]   .status-text { color: var(--error); }
+
+/* ===== Activity Log ===== */
+.log-card {
+  flex: 1;
+  min-height: 220px;
+}
+.log-card .card-head {
+  padding: 0;
+  border: 0;
+}
+.log {
+  background: #0F172A;
+  color: #CBD5E1;
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-size: 11px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-line { padding: 1px 0; }
+.log-time { color: #64748B; }
+.log-level-info  { color: #CBD5E1; }
+.log-level-warn  { color: #FBBF24; }
+.log-level-error { color: #F87171; }
+.log-level-success { color: #34D399; }
+
+/* ===== Function 3 — Watermark card ===== */
+/* The card uses data-disabled rather than .disabled-section so we can toggle
+   it dynamically from JS based on HasPixelbinAPIKey() at boot. */
+.card[data-disabled="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.card[data-disabled="true"] input,
+.card[data-disabled="true"] button,
+.card[data-disabled="true"] textarea {
+  cursor: not-allowed;
+}
+
+.f3-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.f3-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.f3-section-blurb {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.f3-section-divider {
+  height: 1px;
+  background: var(--border);
+  margin: var(--space-2) 0;
+}
+
+/* Advanced toggle (text button rendered as link-ish) */
+.f3-advanced-toggle {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 2px 0;
+}
+.f3-advanced-toggle:hover { color: var(--accent); }
+.f3-advanced-toggle[aria-expanded="true"]::after {
+  /* The toggle text already includes ▸/▾ as a literal — keep static so it
+     reads cleanly in screen readers. JS rewrites the label on toggle. */
+}
+
+.f3-advanced-panel textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 60px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.f3-advanced-panel textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+/* ===== Sidebar PixelBin actions row ===== */
+.pixelbin-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.pixelbin-actions .btn { flex: 0 0 auto; }
+.pixelbin-actions .btn-text { margin-left: auto; color: var(--error); }
+.pixelbin-actions .btn-text:hover { color: var(--error); opacity: 0.8; }
+
+/* F2 — Generate + Open PDF buttons share a row (Sprint C follow-up). */
+.f2-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.f2-actions .btn { flex: 0 0 auto; align-self: flex-start; }
+
+/* ====================================================================
+   Fase 3.1 additions — 2026-05-23
+   - Accordion cards (left column)
+   - Accordion sub-sections (F3 Pass 1 / Pass 2)
+   - Collapsible sidebar (Settings)
+   - Cookie-style success/error feedback (phase-status, hint states)
+   - Legal-notice modal
+   ==================================================================== */
+
+/* ===== Accordion: card head as clickable toggle =====
+   Scoped to .card-head[data-accordion-toggle] so the Activity Log card
+   (sidebar) — which also uses .card-head but is NOT an accordion — keeps
+   its normal cursor and layout. */
+.card-head[data-accordion-toggle] {
+  cursor: pointer;
+  user-select: none;
+  gap: var(--space-3);
+}
+.card-head[data-accordion-toggle] .card-head-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+}
+.card-head[data-accordion-toggle] .chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: transform 180ms ease;
+  flex-shrink: 0;
+}
+.card.collapsed .card-head[data-accordion-toggle] .chevron {
+  transform: rotate(-90deg);
+}
+.card.collapsed .card-body {
+  display: none;
+}
+.card.collapsed .card-head[data-accordion-toggle] {
+  border-bottom: none;
+}
+
+/* ===== Sub-section accordion (Pass 1 / Pass 2 inside F3 card) ===== */
+.f3-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  user-select: none;
+  padding: var(--space-1) 0;
+}
+.f3-section-head-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.f3-section-head .chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  transition: transform 180ms ease;
+}
+.f3-section.collapsed .f3-section-head .chevron {
+  transform: rotate(-90deg);
+}
+.f3-section-body {
+  /* Same vertical rhythm as .card-body so Pass 1/Pass 2 fields, button,
+     progress, status are spaced like Phase 1/2 (owner bug report 24-05-2026). */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.f3-section.collapsed .f3-section-body {
+  display: none;
+}
+
+/* ===== Collapsible sidebar (Settings) ===== */
+/* Default: full sidebar (already defined above with 360px column). */
+/* Collapsed: 48px gear-only column. */
+.app-shell.sidebar-collapsed {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+.app-shell.sidebar-collapsed .sidebar-content,
+.app-shell.sidebar-collapsed .sidebar-footer,
+.app-shell.sidebar-collapsed .sidebar-eyebrow {
+  display: none;
+}
+.app-shell.sidebar-collapsed .sidebar {
+  background: var(--bg-sidebar);
+}
+.app-shell.sidebar-collapsed .sidebar-header {
+  justify-content: center;
+  padding: var(--space-4) 0;
+  border-bottom: none;
+}
+/* Header gets a clickable button wrapper for the gear icon (toggle). */
+.sidebar-toggle {
+  background: transparent;
+  border: none;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sidebar-toggle:hover {
+  color: var(--accent);
+  background: var(--bg-input);
+}
+.sidebar-toggle svg { width: 18px; height: 18px; }
+.sidebar-header { gap: var(--space-2); }
+
+/* ===== Cookie-style phase status (success/error in green/red with dot) =====
+   Owner spec (24-05-2026): always visible, no frame — same look as the
+   sidebar .status component (HAR, PixelBin). The hint text that used to
+   live in <p class="hint"> below each button now lives here, with a gray
+   dot when info-level, green when ok, red when error. */
+.phase-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+}
+.phase-status .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+.phase-status .status-text {
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+.phase-status[data-state="ok"]    .status-dot { background: var(--success); }
+.phase-status[data-state="ok"]    .status-text { color: var(--success); }
+.phase-status[data-state="error"] .status-dot { background: var(--error); }
+.phase-status[data-state="error"] .status-text { color: var(--error); }
+.phase-status[data-state="info"]  .status-dot { background: var(--text-muted); }
+.phase-status[data-state="info"]  .status-text { color: var(--text-secondary); }
+
+/* ===== Field hint: support success/error states with leading dot ===== */
+/* .field-hint default = red (existing); add ok/error states with dot. */
+.field-hint[data-state] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.field-hint[data-state]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.field-hint[data-state="ok"]    { color: var(--success); }
+.field-hint[data-state="ok"]::before    { background: var(--success); }
+.field-hint[data-state="error"] { color: var(--error); }
+.field-hint[data-state="error"]::before { background: var(--error); }
+
+/* ===== Legal notice modal ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 24px;
+}
+.modal-backdrop[hidden] { display: none; }
+.modal-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  max-width: 560px;
+  width: 100%;
+  padding: 28px 28px 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.modal-card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.modal-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.modal-actions .btn { align-self: auto; min-height: 36px; padding: 8px 16px; }
+
+/* ====================================================================
+   Sprint B — Activation (provisional code 123456)
+   - Secret unlock button (8x8, near-invisible)
+   - Phase-lock styling when the app is not activated
+   ==================================================================== */
+.app-shell { position: relative; } /* anchor for the absolutely-positioned secret button */
+
+.secret-unlock {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  background: var(--bg-primary);
+  border: none;
+  padding: 0;
+  opacity: 0;
+  cursor: default; /* don't reveal the hotspot via cursor change */
+  z-index: 100;
+  border-radius: 2px;
+  transition: opacity 120ms ease;
+}
+.secret-unlock:hover {
+  opacity: 0.35;
+  background: var(--text-muted);
+  cursor: pointer;
+}
+.secret-unlock:focus-visible {
+  /* Don't auto-focus this — tabindex=-1 in HTML handles that, but if
+     somehow focused, hide the outline so it stays sneaky. */
+  outline: none;
+}
+
+/* When the app is not activated (or locked), grey out + block EVERYTHING
+   except the activation card itself. Owner spec v2 (Sprint D, 25-05-2026):
+   "antes de cargar el codigo desactiva y pon mas oscuro todo el programa
+   incluso la parte de settings no solo las cartas". Phase cards AND
+   sidebar cards (cookie idealista, watermark API, activity log) all go
+   dim — only the activation card stays fully interactive. */
+body.app-locked .main-content .card,
+body.app-locked .side-card,
+body.app-locked .sidebar-footer {
+  opacity: 0.4;
+  pointer-events: none;
+}
+body.app-locked .side-card#activation-card {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ====================================================================
+   Sprint D — Activation card visuals (final system, DPAPI-backed)
+   ==================================================================== */
+
+/* Main code "your code" callout — the number Salvatore needs from the user. */
+.activation-main-code {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+}
+.activation-main-label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.activation-main-value {
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Test / Save / Delete row — same pattern as .pixelbin-actions. */
+.activation-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.activation-actions .btn { flex: 0 0 auto; }
+.activation-actions .btn-text { margin-left: auto; color: var(--error); }
+.activation-actions .btn-text:hover { color: var(--error); opacity: 0.8; }

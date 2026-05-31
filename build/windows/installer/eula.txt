@@ -1,0 +1,21 @@
+IdealistaToolkit — End-User Licence Agreement
+
+Please read this notice carefully before installing the software. By clicking "I Agree" you confirm that you have read, understood and accepted the terms set out below.
+
+1. Purpose of the program
+
+This program has been created to facilitate the download of texts and images from the Idealista website. Improper use of the program may constitute an offence.
+
+2. User responsibility
+
+I accept to use this program under my own responsibility and only for purposes permitted by the laws in force — in particular Spanish, European and international privacy, intellectual property and data-protection laws. I understand and accept that any breach of the laws of any country will be under my sole responsibility and cannot be attributed to the program, its author or its developer.
+
+3. No warranty
+
+The program is provided "AS IS", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and non-infringement. In no event shall the author or copyright holder be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the program or its use.
+
+4. Acceptance
+
+If you do not accept these terms, click "Cancel" and the installation will be aborted. The same notice will be shown again the first time you launch the program — accepting it there is required to use the application.
+
+Copyright © 2026 Salvatore. All rights reserved.

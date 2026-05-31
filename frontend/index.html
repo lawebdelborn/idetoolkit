@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>IdealistaToolkit</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <!-- ============== Legal notice modal (shown at boot) ============== -->
+  <div class="modal-backdrop" id="legal-modal" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="legal-modal-title" aria-modal="true">
+      <h2 id="legal-modal-title">Legal notice</h2>
+      <p>This program has been created to facilitate the download of texts and images from the Idealista website. Improper use of the program may constitute an offence.</p>
+      <p>I accept to use this program under my own responsibility and only for purposes permitted by the laws in force — in particular Spanish, European and international privacy, intellectual property and data-protection laws. I understand and accept that any breach of the laws of any country will be under my sole responsibility and cannot be attributed to the program, its author or its developer.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="legal-exit" type="button">Exit</button>
+        <button class="btn btn-primary"   id="legal-accept" type="button">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell">
+    <!-- ============== MAIN PANEL ============== -->
+    <main class="main">
+      <header class="app-header">
+        <div class="app-icon" aria-hidden="true">
+          <!-- IdealistaToolkit logo (Logo V3) — document with content lines.
+               Original asset: build/appicon.png + build/windows/icon.ico.
+               Inlined here so it renders without an extra HTTP request. -->
+          <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(0,-1020.3621)">
+              <path d="m 26,1028.3621 0,18.5 c 0,0.831 -0.669,1.5 -1.50001,1.5 l -15.99997,0 c -0.83101,0 -1.50002,-0.669 -1.50002,-1.5 l 0,-22 c 0,-0.831 0.66901,-1.5 1.50002,-1.5 l 12.49998,0" fill="#518ff5"/>
+              <path d="m 21.00003,1023.3621 0,3.5 c 0,0.831 0.66899,1.5 1.5,1.5 l 3.5,0 z" fill="#a6c5fa"/>
+              <path d="m 11.007812,1033.8613 a 0.50005,0.50005 0 1 0 0,1 l 6.625,0 4.367188,0 a 0.50005,0.50005 0 1 0 0,-1 l -4.367188,0 -6.625,0 z" fill="#f9f9f9"/>
+              <path d="m 11.007812,1035.8613 a 0.50005,0.50005 0 1 0 0,1 l 6.625,0 4.367188,0 a 0.50005,0.50005 0 1 0 0,-1 l -4.367188,0 -6.625,0 z" fill="#f9f9f9"/>
+              <path d="m 11.007812,1037.8613 a 0.50005,0.50005 0 1 0 0,1 l 6.625,0 4.367188,0 a 0.50005,0.50005 0 1 0 0,-1 l -4.367188,0 -6.625,0 z" fill="#f9f9f9"/>
+              <path d="m 11.007812,1039.8613 a 0.50005,0.50005 0 1 0 0,1 l 4.367188,0 2.625,0 a 0.50005,0.50005 0 1 0 0,-1 l -2.625,0 -4.367188,0 z m 8.992188,0 a 0.50005,0.50005 0 1 0 0,1 0.50005,0.50005 0 1 0 0,-1 z" fill="#f9f9f9"/>
+            </g>
+          </svg>
+        </div>
+        <h1>IdealistaToolkit</h1>
+        <span class="app-version" id="app-version">v1.0.0</span>
+      </header>
+
+      <div class="main-content">
+        <!-- =========== Function 1: Download =========== -->
+        <section class="card" data-card="f1">
+          <div class="card-head" data-accordion-toggle="f1">
+            <div class="card-head-left">
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              <h2>Download Idealista Data Sheet</h2>
+            </div>
+            <span class="badge badge-active">Phase 1</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="f1-url">URL to scrape</label>
+              <input id="f1-url" type="text" placeholder="https://www.idealista.com/inmueble/109751095/" />
+              <span class="field-hint" id="f1-url-hint" hidden></span>
+            </div>
+
+            <div class="field">
+              <label for="f1-output">Output folder</label>
+              <div class="input-with-button">
+                <input id="f1-output" type="text" placeholder="C:\Users\You\Documents\IdealistaToolkit" readonly />
+                <button class="btn-icon" id="f1-output-pick" title="Choose folder">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="f1-download" disabled>
+              <span class="btn-spinner" hidden></span>
+              <span class="btn-label">Download Property</span>
+            </button>
+
+            <div class="progress" id="f1-progress" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="f1-progress-fill"></div></div>
+              <span class="progress-text" id="f1-progress-text">0 / 0</span>
+            </div>
+
+            <div class="phase-status" id="f1-status" data-state="info">
+              <span class="status-dot"></span>
+              <span class="status-text">Ready</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========== Function 2: PDF =========== -->
+        <section class="card" data-card="f2">
+          <div class="card-head" data-accordion-toggle="f2">
+            <div class="card-head-left">
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              <h2>Create PDF from Data Sheet</h2>
+            </div>
+            <span class="badge badge-active">Phase 2</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="f2-source">Source folder</label>
+              <div class="input-with-button">
+                <input id="f2-source" type="text" placeholder="Folder containing {ref}.yaml + media/" readonly />
+                <button class="btn-icon" id="f2-source-pick" title="Choose source folder">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                </button>
+              </div>
+              <span class="field-hint" id="f2-source-hint" hidden></span>
+            </div>
+
+            <div class="field">
+              <label for="f2-output">Output PDF</label>
+              <div class="input-with-button">
+                <input id="f2-output" type="text" placeholder="Pick a source folder first" />
+                <button class="btn-icon" id="f2-output-pick" title="Choose output PDF">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="f2-actions">
+              <button class="btn btn-primary" id="f2-generate" disabled>
+                <span class="btn-spinner" hidden></span>
+                <span class="btn-label">Generate PDF</span>
+              </button>
+              <button class="btn btn-secondary" id="f2-open" disabled>
+                <span class="btn-label">Open PDF</span>
+              </button>
+            </div>
+
+            <div class="phase-status" id="f2-status" data-state="info">
+              <span class="status-dot"></span>
+              <span class="status-text">Ready</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========== Function 3: Watermark (Phase 3) =========== -->
+        <section class="card" id="f3-card" data-card="f3" data-disabled="true" title="Configure PixelBin API key in Settings to enable">
+          <div class="card-head" data-accordion-toggle="f3">
+            <div class="card-head-left">
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              <h2>Clean watermarks from photos</h2>
+            </div>
+            <span class="badge badge-active">Phase 3</span>
+          </div>
+          <div class="card-body">
+
+            <!-- ===== Pass 1 — Text watermark removal (wm.remove) ===== -->
+            <div class="f3-section" data-f3-section="text">
+              <div class="f3-section-head" data-accordion-toggle="f3-text">
+                <div class="f3-section-head-title-wrap">
+                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h3 class="f3-section-title">Pass 1 — Remove Text Watermarks</h3>
+                </div>
+              </div>
+              <div class="f3-section-body">
+              <p class="f3-section-blurb">Fast batch (~5 s per image, 1 credit each). Best for the small text overlays Idealista and most agencies use.</p>
+
+              <div class="field">
+                <label for="f3-text-source">Photos folder</label>
+                <div class="input-with-button">
+                  <input id="f3-text-source" type="text" placeholder="Folder with .jpg / .png images" readonly />
+                  <button class="btn-icon" id="f3-text-source-pick" title="Choose source folder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="f3-text-dest">Cleaned output folder</label>
+                <div class="input-with-button">
+                  <input id="f3-text-dest" type="text" placeholder="Pick a source folder first — defaults to {source}_clean" />
+                  <button class="btn-icon" id="f3-text-dest-pick" title="Choose destination folder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button class="btn btn-primary" id="f3-text-go" disabled>
+                <span class="btn-spinner" hidden></span>
+                <span class="btn-label">Remove Text Watermarks</span>
+              </button>
+
+              <div class="progress" id="f3-text-progress" hidden>
+                <div class="progress-bar"><div class="progress-fill" id="f3-text-progress-fill"></div></div>
+                <span class="progress-text" id="f3-text-progress-text">0 / 0</span>
+              </div>
+
+              <div class="phase-status" id="f3-text-status" data-state="info">
+                <span class="status-dot"></span>
+                <span class="status-text">Ready</span>
+              </div>
+              </div><!-- /f3-section-body -->
+            </div>
+
+            <div class="f3-section-divider"></div>
+
+            <!-- ===== Pass 2 — AI logo cleanup (img_edit + nanobanana) ===== -->
+            <!-- Collapsed by default per owner spec (Fase 3.1, 23-05-2026). -->
+            <div class="f3-section collapsed" data-f3-section="ai">
+              <div class="f3-section-head" data-accordion-toggle="f3-ai">
+                <div class="f3-section-head-title-wrap">
+                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h3 class="f3-section-title">Pass 2 — AI Logo Cleanup</h3>
+                </div>
+              </div>
+              <div class="f3-section-body">
+              <p class="f3-section-blurb">Slower (~60–90 s per image, 1 credit each). Use only on images that still have logos after Pass 1. Pick the folder containing the subset to clean.</p>
+
+              <div class="field">
+                <label for="f3-ai-source">Photos folder</label>
+                <div class="input-with-button">
+                  <input id="f3-ai-source" type="text" placeholder="Folder with images that still have logos" readonly />
+                  <button class="btn-icon" id="f3-ai-source-pick" title="Choose source folder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="f3-ai-dest">Cleaned output folder</label>
+                <div class="input-with-button">
+                  <input id="f3-ai-dest" type="text" placeholder="Pick a source folder first — defaults to {source}_ai" />
+                  <button class="btn-icon" id="f3-ai-dest-pick" title="Choose destination folder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button class="btn-text f3-advanced-toggle" id="f3-ai-advanced-toggle" type="button">
+                Show advanced ▸
+              </button>
+              <div class="field f3-advanced-panel" id="f3-ai-advanced-panel" hidden>
+                <label for="f3-ai-prompt">Custom prompt (default: <em>remove the logo superimposed on the image</em>)</label>
+                <textarea id="f3-ai-prompt" rows="3" placeholder="Leave empty to use the default. Avoid the word &quot;watermark&quot; — Gemini safety filters reject it."></textarea>
+                <span class="field-hint" id="f3-ai-prompt-hint" hidden></span>
+              </div>
+
+              <button class="btn btn-primary" id="f3-ai-go" disabled>
+                <span class="btn-spinner" hidden></span>
+                <span class="btn-label">AI Logo Cleanup</span>
+              </button>
+
+              <div class="progress" id="f3-ai-progress" hidden>
+                <div class="progress-bar"><div class="progress-fill" id="f3-ai-progress-fill"></div></div>
+                <span class="progress-text" id="f3-ai-progress-text">0 / 0</span>
+              </div>
+
+              <div class="phase-status" id="f3-ai-status" data-state="info">
+                <span class="status-dot"></span>
+                <span class="status-text">Ready</span>
+              </div>
+              </div><!-- /f3-section-body -->
+            </div>
+
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ============== SIDEBAR ============== -->
+    <aside class="sidebar" id="sidebar">
+      <header class="sidebar-header">
+        <span class="sidebar-eyebrow">Settings</span>
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" title="Collapse / expand settings" aria-label="Toggle settings panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="sidebar-content">
+        <!-- ===== Activation (Sprint D — final, DPAPI-backed) =====
+             Placed ABOVE Cookie Idealista. Test/Save/Delete pattern
+             mirrors the PixelBin card. The main code shown here is what
+             the user sends to Salvatore so he can hand back a matching
+             derived code from his Excel reference. -->
+        <section class="side-card" id="activation-card">
+          <h3>Activation</h3>
+
+          <div class="activation-main-code">
+            <span class="activation-main-label">Your code</span>
+            <span class="activation-main-value" id="activation-main-code">------</span>
+          </div>
+
+          <div class="field">
+            <label for="activation-code">6-digit activation key</label>
+            <input id="activation-code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="------" autocomplete="off" />
+          </div>
+
+          <div class="activation-actions">
+            <button class="btn btn-secondary" id="activation-test">
+              <span class="btn-spinner" hidden></span>
+              <span class="btn-label">Test</span>
+            </button>
+            <button class="btn btn-secondary" id="activation-save" disabled>Save</button>
+            <button class="btn-text" id="activation-delete" type="button">Delete</button>
+          </div>
+
+          <div class="status" id="activation-status">
+            <span class="status-dot"></span>
+            <span class="status-text">Loading…</span>
+          </div>
+        </section>
+
+        <!-- ===== Cookie Idealista ===== -->
+        <section class="side-card">
+          <h3>Cookie Idealista</h3>
+          <div class="field">
+            <label for="har-file">HAR file</label>
+            <div class="input-with-button">
+              <input id="har-file" type="text" placeholder="Choose .har file..." readonly />
+              <button class="btn-icon" id="har-pick" title="Choose .har file">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-secondary" id="har-validate" disabled>
+            <span class="btn-spinner" hidden></span>
+            <span class="btn-label">Validate Cookie</span>
+          </button>
+          <div class="status" id="har-status">
+            <span class="status-dot"></span>
+            <span class="status-text">No file loaded</span>
+          </div>
+        </section>
+
+        <!-- ===== Watermark API (Phase 3) ===== -->
+        <section class="side-card" id="pixelbin-card">
+          <h3>Watermark API <span class="badge badge-active">Phase 3</span></h3>
+
+          <div class="field">
+            <label for="pixelbin-key">PixelBin API token</label>
+            <input id="pixelbin-key" type="password" placeholder="Paste your token" autocomplete="off" />
+          </div>
+
+          <div class="pixelbin-actions">
+            <button class="btn btn-secondary" id="pixelbin-test">
+              <span class="btn-spinner" hidden></span>
+              <span class="btn-label">Test API</span>
+            </button>
+            <button class="btn btn-secondary" id="pixelbin-save" disabled>Save</button>
+            <button class="btn-text" id="pixelbin-delete" type="button">Delete</button>
+          </div>
+
+          <div class="status" id="pixelbin-status">
+            <span class="status-dot"></span>
+            <span class="status-text">Not configured</span>
+          </div>
+        </section>
+
+        <!-- ===== Activity Log ===== -->
+        <section class="side-card log-card">
+          <div class="card-head">
+            <h3>Activity Log</h3>
+            <button class="btn-text" id="log-clear">Clear</button>
+          </div>
+          <div class="log" id="log" role="log" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <footer class="sidebar-footer">
+        <span class="sidebar-version" id="footer-version">…</span>
+        <button class="btn btn-tertiary" id="check-updates">Check for updates</button>
+      </footer>
+    </aside>
+
+    <!-- Secret unlock button — 8x8 px, invisible (hover ≈ 35% opacity).
+         Releases the activation-attempts lock so the user can try again.
+         Bottom-left of the app window per owner approval (24-05-2026). -->
+    <button class="secret-unlock" id="secret-unlock" type="button" tabindex="-1" aria-label="Unlock activation attempts"></button>
+  </div>
+
+  <script src="./src/main.js" type="module"></script>
+</body>
+</html>
