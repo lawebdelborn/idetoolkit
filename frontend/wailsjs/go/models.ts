@@ -111,6 +111,7 @@ export namespace main {
 	    ok: boolean;
 	    restartHint: string;
 	    errorMessage: string;
+	    installerLaunched: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ApplyResult(source);
@@ -121,6 +122,7 @@ export namespace main {
 	        this.ok = source["ok"];
 	        this.restartHint = source["restartHint"];
 	        this.errorMessage = source["errorMessage"];
+	        this.installerLaunched = source["installerLaunched"];
 	    }
 	}
 	export class PixelbinTestResult {
