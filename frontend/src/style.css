@@ -419,8 +419,9 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ===== Activity Log ===== */
 .log-card {
-  flex: 1;
-  min-height: 220px;
+  /* At the top of the sidebar since release 2026-12: fixed height, no grow,
+     so it doesn't push Activation/Cookie/API cards down. */
+  flex: 0 0 auto;
 }
 .log-card .card-head {
   padding: 0;
@@ -533,6 +534,46 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 .f2-actions .btn { flex: 0 0 auto; align-self: flex-start; }
+
+/* Release 2026-12 — "Clear watermarks" checkbox next to Open PDF. */
+.f2-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: var(--space-2);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.f2-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.f2-check:has(input:disabled) { opacity: 0.55; cursor: default; }
+
+/* Release 2026-12 — discreet "debug" checkbox under the Activity Log. */
+.debug-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  align-self: flex-start;
+}
+.debug-check input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--text-muted);
+  cursor: pointer;
+}
 
 /* ====================================================================
    Fase 3.1 additions — 2026-05-23

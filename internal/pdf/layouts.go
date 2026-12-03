@@ -11,6 +11,7 @@
 package pdf
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/johnfercher/maroto/v2/pkg/components/line"
 	"github.com/johnfercher/maroto/v2/pkg/components/page"
 	"github.com/johnfercher/maroto/v2/pkg/components/text"
+	"github.com/johnfercher/maroto/v2/pkg/consts/align"
 	"github.com/johnfercher/maroto/v2/pkg/consts/linestyle"
 	"github.com/johnfercher/maroto/v2/pkg/consts/orientation"
 	"github.com/johnfercher/maroto/v2/pkg/core"
@@ -29,7 +31,7 @@ import (
 
 // addAllContent is the entry point used by GeneratePDF. It dispatches to the
 // page-specific helpers below in the canonical order.
-func addAllContent(m core.Maroto, p *yamlpkg.PropertyData, images []string) {
+func addAllContent(m core.Maroto, p *yamlpkg.PropertyData, images []string, gallery []galleryPhoto) {
 	// ---- PAGE 1: cover ----
 	addCoverPage(m, p, images)
 
@@ -39,9 +41,9 @@ func addAllContent(m core.Maroto, p *yamlpkg.PropertyData, images []string) {
 		addDescriptionPage(m, p, d)
 	}
 
-	// ---- PAGES 3+: gallery (images[1:], cover photo excluded) ----
-	if len(images) > 1 {
-		addGalleryPages(m, p, images[1:])
+	// ---- PAGES 3+: gallery (images[1:] pre-cropped, cover excluded) ----
+	if len(gallery) > 0 {
+		addGalleryPages(m, p, gallery)
 	}
 
 	// ---- Notes (optional, always its own page) ----
@@ -75,16 +77,22 @@ func addCoverPage(m core.Maroto, p *yamlpkg.PropertyData, images []string) {
 		m.AddRow(GapAfterCoverPhoto, col.New(12))
 	}
 
-	if addr := strings.TrimSpace(p.Cabecera.Direccion); addr != "" {
-		m.AddAutoRow(text.NewCol(12, addr, propsAddress()))
+	// Release 2026-12 (owner spec 2.1): the big title is cabecera.titulo.
+	// Fallback to direccion for old YAMLs without titulo.
+	title := coverTitle(p.Cabecera)
+	if title != "" {
+		m.AddAutoRow(text.NewCol(12, title, propsAddress()))
 	}
 
 	sub := joinLocationParts(p.Cabecera)
+	if title != "" && sub != "" {
+		m.AddRow(GapTitleToSub, col.New(12))
+	}
 	if sub != "" {
 		m.AddAutoRow(text.NewCol(12, sub, propsAddressSub()))
 	}
 
-	if addr := strings.TrimSpace(p.Cabecera.Direccion); addr != "" || sub != "" {
+	if title != "" || sub != "" {
 		m.AddRow(GapAddressToRule, col.New(12))
 		addRule(m)
 		m.AddRow(GapRuleToGrid, col.New(12))
@@ -93,9 +101,21 @@ func addCoverPage(m core.Maroto, p *yamlpkg.PropertyData, images []string) {
 	addCharacteristicsGrid(m, p)
 }
 
-// joinLocationParts builds "Barrio · Ciudad", skipping empties.
+// coverTitle returns the cover's main title: cabecera.titulo, or
+// cabecera.direccion when titulo is empty (owner spec 2.1, release 2026-12).
+func coverTitle(c yamlpkg.Cabecera) string {
+	return defaultIfEmpty(c.Titulo, strings.TrimSpace(c.Direccion))
+}
+
+// joinLocationParts builds "Dirección · Barrio · Ciudad", skipping empties.
+// Dirección is included since release 2026-12 (it is no longer the big
+// title) unless it is already being used as the title (fallback case).
 func joinLocationParts(c yamlpkg.Cabecera) string {
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 3)
+	title := coverTitle(c)
+	if d := strings.TrimSpace(c.Direccion); d != "" && !strings.EqualFold(d, title) {
+		parts = append(parts, d)
+	}
 	if b := strings.TrimSpace(c.Barrio); b != "" {
 		parts = append(parts, b)
 	}
@@ -128,7 +148,7 @@ func addCharacteristicsGrid(m core.Maroto, p *yamlpkg.PropertyData) {
 		if v == "" {
 			continue
 		}
-		items = append(items, kv{k: prettifyKey(k), v: v})
+		items = append(items, kv{k: charLabel(k), v: v})
 	}
 	for k, v := range p.Caracteristicas {
 		if seen[k] {
@@ -138,7 +158,7 @@ func addCharacteristicsGrid(m core.Maroto, p *yamlpkg.PropertyData) {
 		if v == "" {
 			continue
 		}
-		items = append(items, kv{k: prettifyKey(k), v: v})
+		items = append(items, kv{k: charLabel(k), v: v})
 	}
 
 	if len(items) == 0 {
@@ -194,9 +214,7 @@ func addCharacteristicsGrid(m core.Maroto, p *yamlpkg.PropertyData) {
 
 func addDescriptionPage(m core.Maroto, p *yamlpkg.PropertyData, desc string) {
 	label := defaultIfEmpty(p.TituloDescripcion, "Descripción")
-	addLabelSlot(m, label)
-	addRule(m)
-	m.AddRow(GapRuleToGrid, col.New(12))
+	addSectionHeader(m, label, true)
 
 	// Owner spec v3 (25-05-2026):
 	// 1. Estilo del texto idéntico a los valores de características (mismo
@@ -207,11 +225,25 @@ func addDescriptionPage(m core.Maroto, p *yamlpkg.PropertyData, desc string) {
 	// pre-partimos cada párrafo en líneas a ~DescriptionWrapChars en
 	// frontera de palabra, y emitimos cada línea como su propia auto-row
 	// con GapDescLine entre ellas. Eso da control total del interlineado.
+	//
+	// Release 2026-12: justified. With Roboto metrics we wrap at the real
+	// measured width and justify every line except the last of each
+	// paragraph (which stays left-aligned, like any book). Without metrics
+	// (Helvetica fallback) we keep the old char-count wrap, left-aligned.
 	paragraphs := smartParagraphs(desc)
 	for i, par := range paragraphs {
-		lines := wrapAtWordBoundary(par, DescriptionWrapChars)
+		var lines []string
+		if activeMetrics != nil {
+			lines = activeMetrics.wrapByWidth(par, SizeBody, DescriptionWrapMM)
+		} else {
+			lines = wrapAtWordBoundary(par, DescriptionWrapChars)
+		}
 		for j, ln := range lines {
-			m.AddAutoRow(text.NewCol(12, ln, propsBody()))
+			pr := propsBody()
+			if activeMetrics != nil && j < len(lines)-1 {
+				pr.Align = align.Justify
+			}
+			m.AddAutoRow(text.NewCol(12, ln, pr))
 			if j < len(lines)-1 {
 				m.AddRow(GapDescLine, col.New(12))
 			}
@@ -266,12 +298,12 @@ func wrapAtWordBoundary(s string, maxChars int) []string {
 // 24-05-2026 — antes salía como un bloque denso de una sola tirada).
 //
 // Strategy:
-//   1. If the source has explicit blank-line breaks, honour them.
-//   2. Otherwise, split on sentence boundaries (". ", "! ", "? " followed
-//      by an uppercase letter) and group every ~2 sentences into one
-//      visual paragraph. The result is a few short paragraphs instead of
-//      one wall of text — same content, much better rhythm in Nordic
-//      minimalist style.
+//  1. If the source has explicit blank-line breaks, honour them.
+//  2. Otherwise, split on sentence boundaries (". ", "! ", "? " followed
+//     by an uppercase letter) and group every ~2 sentences into one
+//     visual paragraph. The result is a few short paragraphs instead of
+//     one wall of text — same content, much better rhythm in Nordic
+//     minimalist style.
 func smartParagraphs(s string) []string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -342,45 +374,121 @@ func splitSentences(s string) []string {
 // Gallery pages (page 3+)
 // =====================================================================
 //
-// Each page shows GalleryPhotosPerPage (=2) vertically-stacked photos. The
-// first gallery page carries the "GALERÍA DE IMÁGENES" label in its top
-// slot; subsequent pages emit the same-height empty slot so the photos
-// always start at the same Y.
+// Release 2026-12 (owner feedback v3): landscapes first, 6 per page
+// (3 rows × 2), then all portraits at the end, 4 per page (2 × 2); the two
+// orientations never share a page and keep their original order. Photos
+// were centre-cropped to 4:3 / 3:4 (cropForGallery) and are centred in
+// equal cells. The section header shows on the first gallery page only and
+// is repeated INVISIBLY on the others so the grid always starts at the
+// same Y.
 
-func addGalleryPages(m core.Maroto, p *yamlpkg.PropertyData, gallery []string) {
+func addGalleryPages(m core.Maroto, p *yamlpkg.PropertyData, gallery []galleryPhoto) {
 	if len(gallery) == 0 {
 		return
 	}
-	galleryLabel := defaultIfEmpty(p.TituloGaleria, "Galería de imágenes")
-	photoH := galleryPhotoHeight()
-
-	for i, isFirst := 0, true; i < len(gallery); i += GalleryPhotosPerPage {
-		// Hard page break BEFORE each gallery page (the first one too —
-		// we're leaving the cover/description page behind).
-		m.AddPages(page.New())
-
-		if isFirst {
-			addLabelSlot(m, galleryLabel)
-			isFirst = false
+	var landscapes, portraits []galleryPhoto
+	for _, gp := range gallery {
+		if gp.portrait {
+			portraits = append(portraits, gp)
 		} else {
-			addLabelSlot(m, "") // reserved-but-empty slot
-		}
-
-		// Photo 1 (always present at this point).
-		m.AddRow(photoH, mimage.NewFromFileCol(12, gallery[i], props.Rect{
-			Center:  true,
-			Percent: 100,
-		}))
-
-		// Photo 2 (if exists).
-		if i+1 < len(gallery) {
-			m.AddRow(GapGalleryRow, col.New(12))
-			m.AddRow(photoH, mimage.NewFromFileCol(12, gallery[i+1], props.Rect{
-				Center:  true,
-				Percent: 100,
-			}))
+			landscapes = append(landscapes, gp)
 		}
 	}
+	label := defaultIfEmpty(p.TituloGaleria, "Galería de imágenes")
+	first := true
+	emit := func(photos []galleryPhoto, rows int, portrait bool) {
+		perPage := GalleryCols * rows
+		for i := 0; i < len(photos); i += perPage {
+			end := i + perPage
+			if end > len(photos) {
+				end = len(photos)
+			}
+			m.AddPages(page.New()) // hard page break before each gallery page
+			addSectionHeader(m, label, first)
+			first = false
+			addGalleryGrid(m, photos[i:end], rows, portrait)
+		}
+	}
+	emit(landscapes, GalleryLandscapeRows, false)
+	emit(portraits, GalleryPortraitRows, true)
+}
+
+// addGalleryGrid lays out up to GalleryCols×rows photos of ONE orientation
+// as a compact block (release 2026-12, owner feedback v4): the gap between
+// rows equals the gap between columns (GalleryGutter) and the block is
+// centred vertically in the gallery area. The offset is computed for a FULL
+// page, so a half-filled last page starts at the same Y as the others.
+func addGalleryGrid(m core.Maroto, photos []galleryPhoto, rows int, portrait bool) {
+	colSpan := 12 / GalleryCols
+	cellW := ContentWidth / GalleryCols
+	frameW := cellW - GalleryGutter
+	frameH := frameW * 3 / 4
+	if portrait {
+		frameH = frameW * 4 / 3
+	}
+	avail := ContentHeight - SectionHeaderHeight - GalleryFooterSpace
+	if maxH := (avail - float64(rows-1)*GalleryGutter) / float64(rows); frameH > maxH {
+		frameH = maxH // safety: never overflow the page
+	}
+	block := float64(rows)*frameH + float64(rows-1)*GalleryGutter
+	if top := (avail - block) / 2; top > 0 {
+		m.AddRow(top, col.New(12))
+	}
+	for r := 0; r < len(photos); r += GalleryCols {
+		rowEnd := r + GalleryCols
+		if rowEnd > len(photos) {
+			rowEnd = len(photos)
+		}
+		cols := make([]core.Col, 0, GalleryCols)
+		for _, gp := range photos[r:rowEnd] {
+			// Row height = frame height, so the 4:3 / 3:4 photo fits by
+			// height at exactly frameW wide, centred in its cellW column
+			// (half a gutter each side → one gutter between columns).
+			pct := 100.0
+			if gp.graphic {
+				pct = graphicFitPercent(gp, cellW, frameW, frameH)
+			}
+			cols = append(cols, mimage.NewFromFileCol(colSpan, gp.path, props.Rect{
+				Center:  true,
+				Percent: pct,
+			}))
+		}
+		for len(cols) < GalleryCols { // odd photo out → empty right cell
+			cols = append(cols, col.New(colSpan))
+		}
+		if r > 0 {
+			m.AddRow(GalleryGutter, col.New(12))
+		}
+		m.AddRow(frameH, cols...)
+	}
+}
+
+// graphicFitPercent returns the props.Rect Percent that fits a graphic
+// (plan, certificate) WHOLE inside the frameW×frameH frame. maroto first
+// fits the image into the cell (cellW wide × frameH tall), then scales it by
+// Percent — so the ratio between the two fits is what we need.
+func graphicFitPercent(gp galleryPhoto, cellW, frameW, frameH float64) float64 {
+	if gp.w <= 0 || gp.h <= 0 {
+		return 100
+	}
+	w, h := float64(gp.w), float64(gp.h)
+	fitted := minF(cellW/w, frameH/h)
+	desired := minF(frameW/w, frameH/h)
+	if fitted <= 0 {
+		return 100
+	}
+	p := desired / fitted * 100
+	if p > 100 {
+		p = 100
+	}
+	return p
+}
+
+func minF(a, b float64) float64 {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 // =====================================================================
@@ -389,9 +497,7 @@ func addGalleryPages(m core.Maroto, p *yamlpkg.PropertyData, gallery []string) {
 
 func addNotesPage(m core.Maroto, p *yamlpkg.PropertyData, notas string) {
 	label := defaultIfEmpty(p.TituloNotas, "Notas")
-	addLabelSlot(m, label)
-	addRule(m)
-	m.AddRow(GapRuleToGrid, col.New(12))
+	addSectionHeader(m, label, true)
 
 	for i, par := range splitParagraphs(notas) {
 		m.AddAutoRow(text.NewCol(12, par, propsBody()))
@@ -417,10 +523,31 @@ func addLabelSlot(m core.Maroto, label string) {
 	m.AddRow(LabelGapAfter, col.New(12))
 }
 
+// addSectionHeader renders a section title (Descripción / Galería /
+// Notas): 12 pt muted uppercase title, then a rule at the same distance as
+// cover address → rule, then the same gap as rule → characteristics grid
+// (release 2026-12). visible=false draws the identical block in white so
+// continuation pages keep the content starting at the same Y.
+func addSectionHeader(m core.Maroto, label string, visible bool) {
+	tp := propsSectionLabel()
+	ruleColor := Rule
+	if !visible {
+		white := &props.Color{Red: 255, Green: 255, Blue: 255}
+		tp.Color = white
+		ruleColor = white
+	}
+	m.AddAutoRow(text.NewCol(12, strings.ToUpper(strings.TrimSpace(label)), tp))
+	m.AddRow(GapAddressToRule, col.New(12))
+	addRuleColor(m, ruleColor) // full width (half-width tried and rejected by owner)
+	m.AddRow(GapRuleToGrid, col.New(12))
+}
+
 // addRule emits a thin horizontal line spanning the content width.
-func addRule(m core.Maroto) {
+func addRule(m core.Maroto) { addRuleColor(m, Rule) }
+
+func addRuleColor(m core.Maroto, c *props.Color) {
 	m.AddRow(RuleThickness+0.5, line.NewCol(12, props.Line{
-		Color:         Rule,
+		Color:         c,
 		Thickness:     RuleThickness,
 		Orientation:   orientation.Horizontal,
 		Style:         linestyle.Solid,
@@ -435,6 +562,20 @@ func defaultIfEmpty(s, fallback string) string {
 		return t
 	}
 	return fallback
+}
+
+// placeholderKey matches the generic keys Function 1 writes when it can't
+// name a characteristic: extra_1, extra_2, … (also "extra 3", "Extra-4").
+var placeholderKey = regexp.MustCompile(`(?i)^\s*extra[\s_-]*\d+\s*$`)
+
+// charLabel returns the label shown above a characteristic value. Keys the
+// user did not customise (extra_N) render as a plain "-" (owner spec 2.2,
+// release 2026-12); anything else is prettified as before.
+func charLabel(k string) string {
+	if placeholderKey.MatchString(k) {
+		return "-"
+	}
+	return prettifyKey(k)
 }
 
 // prettifyKey turns "calefaccion_central" into "Calefaccion central".

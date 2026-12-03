@@ -42,6 +42,13 @@ const (
 const (
 	LabelSlotHeight = 8.0
 	LabelGapAfter   = 4.0
+
+	// Release 2026-12: section titles (Descripción / Galería / Notas) are a
+	// header block = title (auto row) + GapAddressToRule + rule +
+	// GapRuleToGrid — the same rhythm as cover address → rule → grid.
+	// SectionHeaderHeight is the vertical budget reserved for that block
+	// when sizing the gallery grid (12 pt title ≈ 4.5 mm + 4 + ~0.8 + 4).
+	SectionHeaderHeight = 14.0
 )
 
 // --- Cover image (page 1). -------------------------------------------------
@@ -58,13 +65,26 @@ const (
 
 // --- Gallery (page after the description). --------------------------------
 //
-// Sprint C: 2 photos vertically stacked per page (previous: 2 cols × N
-// rows). Hard page break after each pair. Page-number footer is registered
-// at the maroto config level (see generator.go).
+// History: Sprint C stacked 2 photos per page; release 2026-12 moved to the
+// orientation-aware grid below. Page-number footer is registered at the
+// maroto config level (see generator.go).
 const (
-	GalleryPhotosPerPage = 2
-	GalleryRowGap        = 6.0
-	// GalleryAspect fallback when image dims can't be read.
+	// Release 2026-12 (owner feedback v3): photos are centre-cropped to 4:3
+	// (landscape/square) or 3:4 (portrait). Landscapes come first, 6 per
+	// page (3 rows × 2); then ALL portraits at the end, 4 per page (2 × 2).
+	// The two orientations never share a page. Each page is split into
+	// equal cells and every photo is centred in its cell.
+	GalleryCols             = 2
+	GalleryLandscapeRows    = 3
+	GalleryPortraitRows     = 2
+	GalleryLandscapePerPage = GalleryCols * GalleryLandscapeRows
+	GalleryPortraitPerPage  = GalleryCols * GalleryPortraitRows
+	GalleryRowGap           = 6.0 // legacy (2-per-page layout), unused
+	// GalleryGutter: minimum space between neighbouring photos.
+	GalleryGutter = 4.0
+	// GalleryFooterSpace keeps the grid clear of the page-number footer.
+	GalleryFooterSpace = 6.0
+	// GalleryAspect fallback (h/w) when image dims can't be read.
 	GalleryAspect = 0.75
 )
 
@@ -76,26 +96,29 @@ const (
 // SizeCharKey  : characteristic label in the grid (small caps)
 // SizeCharVal  : characteristic value
 // SizeBody     : default body size for description + notes — owner spec v3
-//                (25-05-2026): IDENTICAL to SizeCharVal so the description text
-//                matches the characteristic values in visual weight.
+//
+//	(25-05-2026): IDENTICAL to SizeCharVal so the description text
+//	matches the characteristic values in visual weight.
+//
 // SizePage     : page-number footer
 const (
-	SizeLabel      = 8.0
-	SizeAddress    = 16.0
-	SizeAddressSub = 9.0
-	SizeCharKey    = 7.0
-	SizeCharVal    = 9.5
-	SizeBody       = 9.5 // match SizeCharVal (owner spec v3)
-	SizePage       = 8.0
+	SizeLabel        = 8.0
+	SizeSectionLabel = 12.0 // release 2026-12: 16 → 14 → 12 pt (owner feedback)
+	SizeAddress      = 16.0
+	SizeAddressSub   = 9.0
+	SizeCharKey      = 7.0
+	SizeCharVal      = 9.5
+	SizeBody         = 9.5 // match SizeCharVal (owner spec v3)
+	SizePage         = 8.0
 )
 
 // --- Ink colours. ----------------------------------------------------------
 //
 // Two greys total, plus pure-near-black ink. Nordic style is restrained.
 var (
-	Ink   = &props.Color{Red: 26, Green: 26, Blue: 26} // #1A1A1A — body, address, values
+	Ink   = &props.Color{Red: 26, Green: 26, Blue: 26}    // #1A1A1A — body, address, values
 	Muted = &props.Color{Red: 119, Green: 119, Blue: 119} // #777777 — labels, subtitles, page numbers
-	Rule  = &props.Color{Red: 26, Green: 26, Blue: 26} // #1A1A1A — thin horizontal rule
+	Rule  = &props.Color{Red: 26, Green: 26, Blue: 26}    // #1A1A1A — thin horizontal rule
 )
 
 // --- Spacing (mm). --------------------------------------------------------
@@ -105,11 +128,17 @@ var (
 //   - Más aire entre key y value de cada característica → nuevo GapCharKeyVal.
 //   - Más separación entre rows de características → GapCharRow subido.
 const (
-	GapAfterCoverPhoto = 6.0  // breath between photo and address title
-	GapAddressToRule   = 4.0  // address subtitle → horizontal rule
-	GapRuleToGrid      = 4.0  // rule → first characteristics row
-	GapCharKeyVal      = 1.5  // tiny breath between a key row and its value row
-	GapCharRow         = 4.5  // between characteristics rows
+	GapAddressToRule = 4.0 // address subtitle → horizontal rule
+	// Release 2026-12 (owner feedback): the cover title moves UP and gets
+	// the same breathing room above the address line as the address has
+	// above the rule. Subtitle + rule stay exactly where they were because
+	// (Later the owner asked for more air under the photo, so the whole
+	// text block now moves down instead — see GapAfterCoverPhoto.)
+	GapTitleToSub      = GapAddressToRule
+	GapAfterCoverPhoto = 5.0                 // photo → title: 2 → 5 mm (owner: "at least double", release 2026-12)
+	GapRuleToGrid      = 4.0                 // rule → first characteristics row
+	GapCharKeyVal      = 1.5                 // tiny breath between a key row and its value row
+	GapCharRow         = 4.5                 // between characteristics rows
 	// Description spacing (owner spec v3 — 25-05-2026):
 	//   - GapDescLine: spacing BETWEEN wrapped lines OF THE SAME paragraph.
 	//     Maroto can't change CSS-style line-height, so the description
@@ -117,10 +146,10 @@ const (
 	//     and emits one row per line; this gap goes between them, giving
 	//     controllable intra-paragraph "leading".
 	//   - GapDescParagraph: bigger gap BETWEEN logical paragraphs.
-	GapDescLine        = 1.2
-	GapDescParagraph   = 3.5
-	GapGalleryRow      = 6.0
-	RuleThickness      = 0.3
+	GapDescLine      = 1.8 // release 2026-12: was 1.2 ("un pelín más de interlineado")
+	GapDescParagraph = 3.5
+	GapGalleryRow    = 6.0
+	RuleThickness    = 0.26 // release 2026-12: 1 px @ 96 dpi (was 0.3)
 )
 
 // DescriptionWrapChars is the approximate max chars per visual line at the
@@ -129,6 +158,11 @@ const (
 // effect maroto doesn't expose natively. Slightly conservative so wider
 // characters don't overshoot the content edge.
 const DescriptionWrapChars = 105
+
+// DescriptionWrapMM is the measured line width used when Roboto metrics are
+// available (release 2026-12 — justified description). A hair under the
+// content width so maroto never re-wraps a line we already broke.
+const DescriptionWrapMM = ContentWidth - 0.6
 
 // --- JPEG quality used when transcoding non-JPEG sources. ----------------
 const JPEGQuality = 85
@@ -149,7 +183,18 @@ func propsLabel() props.Text {
 	}
 }
 
-// propsAddress: large address title under the cover photo.
+// propsSectionLabel: section title (Descripción / Galería / Notas). Same
+// muted colour and uppercase treatment as propsLabel, 2× the size.
+func propsSectionLabel() props.Text {
+	return props.Text{
+		Family: ActiveFontFamily,
+		Size:   SizeSectionLabel,
+		Color:  Muted,
+	}
+}
+
+// propsAddress: large title under the cover photo (cabecera.titulo since
+// release 2026-12, falling back to cabecera.direccion).
 func propsAddress() props.Text {
 	return props.Text{
 		Family: ActiveFontFamily,

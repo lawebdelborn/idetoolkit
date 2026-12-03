@@ -41,6 +41,9 @@ type Config struct {
 	LastUsedFolderF3AIDst string `json:"lastUsedFolder_F3_ai_dest,omitempty"`
 	LogLevel            string `json:"logLevel,omitempty"`
 	AutoCheckUpdates    bool   `json:"autoCheckUpdates"`
+	// DebugMode (release 2026-12): when on, the scraper keeps the raw
+	// listing HTML as _debug_raw.html. Off by default.
+	DebugMode bool `json:"debugMode,omitempty"`
 }
 
 // Default returns the zero-value config used on first run.

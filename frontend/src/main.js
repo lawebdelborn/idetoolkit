@@ -41,6 +41,9 @@ import {
   SuggestDestFolderF3,
   RemoveTextWatermarks,
   RemoveLogosAI,
+  // Release 2026-12 — debug mode
+  GetDebugMode,
+  SetDebugMode,
 } from "../wailsjs/go/main/App";
 
 import { EventsOn, Quit } from "../wailsjs/runtime/runtime";
@@ -69,6 +72,7 @@ const els = {
   f2OutputPick:  $("f2-output-pick"),
   f2Generate:    $("f2-generate"),
   f2Open:        $("f2-open"),
+  f2ClearWm:     $("f2-clear-wm"),
 
   // Sidebar — HAR
   harFile:       $("har-file"),
@@ -134,6 +138,7 @@ const els = {
   // Log
   log:           $("log"),
   logClear:      $("log-clear"),
+  debugMode:     $("debug-mode"),
 
   // Versions
   appVersion:    $("app-version"),
@@ -146,6 +151,9 @@ const els = {
 // =====================================================================
 // State
 // =====================================================================
+// localStorage key for the F2 "Clear watermarks" checkbox (release 2026-12).
+const F2_CLEAR_WM_KEY = "idealistaToolkit:f2:clearWatermarks";
+
 const state = {
   cookieValid: false, // updated by Validate Cookie
   harPath: "",
@@ -256,6 +264,13 @@ function bindHandlers() {
   });
   els.f2Generate.addEventListener("click", onGeneratePDF);
   if (els.f2Open) els.f2Open.addEventListener("click", onOpenPDF);
+  // "Clear watermarks" checkbox — remembered between sessions.
+  if (els.f2ClearWm) {
+    try { els.f2ClearWm.checked = localStorage.getItem(F2_CLEAR_WM_KEY) === "1"; } catch (_) {}
+    els.f2ClearWm.addEventListener("change", () => {
+      try { localStorage.setItem(F2_CLEAR_WM_KEY, els.f2ClearWm.checked ? "1" : "0"); } catch (_) {}
+    });
+  }
 
   // HAR picker
   els.harPick.addEventListener("click", async () => {
@@ -272,6 +287,20 @@ function bindHandlers() {
   els.harValidate.addEventListener("click", onValidateHar);
 
   // Clear log
+  if (els.debugMode) {
+    els.debugMode.addEventListener("change", async () => {
+      const on = els.debugMode.checked;
+      try {
+        await SetDebugMode(on);
+        log(on ? "Debug mode ON — raw HTML will be kept as _debug_raw.html" : "Debug mode OFF", "info");
+      } catch (err) {
+        els.debugMode.checked = !on;
+        log("Debug mode change failed: " + err, "error");
+      }
+    });
+    GetDebugMode().then((on) => { els.debugMode.checked = !!on; }).catch(() => {});
+  }
+
   els.logClear.addEventListener("click", () => {
     els.log.innerHTML = "";
   });
@@ -349,9 +378,13 @@ function attachBackendEvents() {
   EventsOn("pdf:progress", (ev) => {
     if (!ev) return;
     const { stage, message } = ev;
+    // "Clear watermarks" per-photo progress → live status line.
+    if (stage === "clean" && ev.total) {
+      clearPhaseStatus(els.f2Status, `Clearing watermarks... ${ev.current} / ${ev.total}`);
+    }
     if (!message) return;
     if (stage === "error")      log(message, "error");
-    else if (stage === "done")  log(message, "success");
+    else if (stage === "done" || stage === "clean-done") log(message, "success");
     else                        log(message, "info");
   });
 
@@ -701,13 +734,15 @@ async function onGeneratePDF() {
   setButtonBusy(els.f2Generate, true);
   refreshF2Enabled();
 
+  const clearWm = !!(els.f2ClearWm && els.f2ClearWm.checked);
   log(`Generating PDF — source ${shortenPath(state.f2.sourceFolder)}`, "info");
   log(`Output PDF — ${shortenPath(state.f2.outputPath)}`, "info");
-  clearPhaseStatus(els.f2Status, "Generating...");
+  if (clearWm) log("Clear watermarks — ON (photos in media/ will be replaced)", "info");
+  clearPhaseStatus(els.f2Status, clearWm ? "Clearing watermarks..." : "Generating...");
 
   let outcome = null;
   try {
-    const res = await GeneratePDF(state.f2.sourceFolder, state.f2.outputPath);
+    const res = await GeneratePDF(state.f2.sourceFolder, state.f2.outputPath, clearWm);
     const sizeMb = (res.sizeBytes / (1024 * 1024)).toFixed(2);
     const seconds = (res.durationMs / 1000).toFixed(1);
     log(
@@ -752,6 +787,7 @@ function refreshF2Enabled() {
   if (els.f2Open) {
     els.f2Open.disabled = !state.f2.lastPdf || state.f2.busy;
   }
+  if (els.f2ClearWm) els.f2ClearWm.disabled = state.f2.busy;
 
   let msg;
   if (state.f2.busy)              msg = "Generating...";
