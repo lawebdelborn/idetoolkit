@@ -13,4 +13,4 @@ package version
 
 // Version is the build identifier. Bump this every time a release is cut
 // and the GitHub Release tag must match this string exactly.
-const Version = "2026-05-30"
+const Version = "2026-12-03"

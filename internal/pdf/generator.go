@@ -58,6 +58,10 @@ import (
 //go:embed assets/fonts
 var embeddedFonts embed.FS
 
+// activeMetrics holds Roboto's advance widths while a PDF is being built
+// (nil when falling back to Helvetica). Set by GeneratePDF.
+var activeMetrics *fontMetrics
+
 // Result is what GeneratePDF returns to the frontend.
 type Result struct {
 	OutputPath string `json:"outputPath"`
@@ -71,7 +75,19 @@ type Result struct {
 type Option func(*options)
 
 type options struct {
-	logger *zap.Logger
+	logger   *zap.Logger
+	mediaDir string
+}
+
+// WithMediaDir overrides the photo folder (default: `{sourceFolder}/media`).
+// Used by the "Clear watermarks" option, which feeds the generator the
+// cleaned copies in `media_clean/` (release 2026-12).
+func WithMediaDir(dir string) Option {
+	return func(o *options) {
+		if dir != "" {
+			o.mediaDir = dir
+		}
+	}
 }
 
 // WithLogger plugs an existing zap logger into the generator.
@@ -113,6 +129,9 @@ func GeneratePDF(sourceFolder, outputPDF string, opts ...Option) (Result, error)
 	// 3. List images. Missing media/ is non-fatal — the ficha can still
 	//    render without photos.
 	mediaDir := filepath.Join(sourceFolder, "media")
+	if o.mediaDir != "" {
+		mediaDir = o.mediaDir
+	}
 	rawImages, err := listImagesSorted(mediaDir)
 	if err != nil {
 		log.Warn("pdf: media folder unavailable, continuing with no images",
@@ -154,9 +173,16 @@ func GeneratePDF(sourceFolder, outputPDF string, opts ...Option) (Result, error)
 	//    literal below, so it has to be set BEFORE the builder runs.
 	robotoFont := loadRobotoFont(log)
 	fontUsed := "Helvetica (default)"
+	activeMetrics = nil
 	if robotoFont != nil {
 		ActiveFontFamily = "Roboto"
 		fontUsed = "Roboto"
+		// Release 2026-12: Roboto metrics for the justified description.
+		if fm, err := parseFontMetrics(robotoFont.Bytes); err == nil {
+			activeMetrics = fm
+		} else {
+			log.Warn("pdf: roboto metrics unavailable, description left-aligned", zap.Error(err))
+		}
 	} else {
 		ActiveFontFamily = ""
 	}
@@ -184,6 +210,12 @@ func GeneratePDF(sourceFolder, outputPDF string, opts ...Option) (Result, error)
 			Color:   Muted,
 		})
 
+	// Release 2026-12 (owner spec 2.1): PDF document title (viewer tab /
+	// window title, file properties) = cabecera.titulo.
+	if t := coverTitle(data.Cabecera); t != "" {
+		builder = builder.WithTitle(t, true)
+	}
+
 	if robotoFont != nil {
 		// Task #38 (2026-05-26): register Roboto-Regular from embedded
 		// bytes. entity.CustomFont.Bytes is the in-memory equivalent of
@@ -202,8 +234,26 @@ func GeneratePDF(sourceFolder, outputPDF string, opts ...Option) (Result, error)
 	cfg := builder.Build()
 	m := maroto.New(cfg)
 
-	// 6. Inline rows + forced page breaks (m.AddPages(page.New())).
-	addAllContent(m, data, images)
+	// 6a. Cover without letterbox bars (so a landscape cover really spans
+	//     the content width).
+	if len(images) > 0 {
+		images[0] = trimCover(images[0], tmpDir)
+	}
+
+	// 6b. Gallery photos (all but the cover) centre-cropped to 4:3 / 3:4.
+	var gallery []galleryPhoto
+	if len(images) > 1 {
+		for i, src := range images[1:] {
+			gp, err := cropForGallery(src, tmpDir, i)
+			if err != nil {
+				log.Warn("pdf: gallery crop failed, using original", zap.String("path", src), zap.Error(err))
+			}
+			gallery = append(gallery, gp)
+		}
+	}
+
+	// 7. Inline rows + forced page breaks (m.AddPages(page.New())).
+	addAllContent(m, data, images, gallery)
 
 	// 7. Generate + save.
 	doc, err := m.Generate()

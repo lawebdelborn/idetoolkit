@@ -127,6 +127,12 @@
               <button class="btn btn-secondary" id="f2-open" disabled>
                 <span class="btn-label">Open PDF</span>
               </button>
+              <!-- Release 2026-12: local Idealista watermark removal before
+                   building the PDF (photos in media/ are cleaned in place). -->
+              <label class="f2-check" for="f2-clear-wm" title="Remove the Idealista watermark from the photos before generating the PDF (the photos in media/ are replaced by the cleaned ones)">
+                <input type="checkbox" id="f2-clear-wm" />
+                <span>Clear watermarks</span>
+              </label>
             </div>
 
             <div class="phase-status" id="f2-status" data-state="info">
@@ -137,7 +143,7 @@
         </section>
 
         <!-- =========== Function 3: Watermark (Phase 3) =========== -->
-        <section class="card" id="f3-card" data-card="f3" data-disabled="true" title="Configure PixelBin API key in Settings to enable">
+        <section class="card collapsed" id="f3-card" data-card="f3" data-disabled="true" title="Configure PixelBin API key in Settings to enable">
           <div class="card-head" data-accordion-toggle="f3">
             <div class="card-head-left">
               <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
@@ -273,6 +279,20 @@
       </header>
 
       <div class="sidebar-content">
+        <!-- ===== Activity Log ===== (moved to top — release 2026-12) -->
+        <section class="side-card log-card">
+          <div class="card-head">
+            <h3>Activity Log</h3>
+            <button class="btn-text" id="log-clear">Clear</button>
+          </div>
+          <div class="log" id="log" role="log" aria-live="polite"></div>
+          <!-- Release 2026-12: debug mode (keeps _debug_raw.html on download). -->
+          <label class="debug-check" for="debug-mode" title="Debug mode: keep the raw listing HTML (_debug_raw.html) when downloading">
+            <input type="checkbox" id="debug-mode" />
+            <span>debug</span>
+          </label>
+        </section>
+
         <!-- ===== Activation (Sprint D — final, DPAPI-backed) =====
              Placed ABOVE Cookie Idealista. Test/Save/Delete pattern
              mirrors the PixelBin card. The main code shown here is what
@@ -352,14 +372,6 @@
           </div>
         </section>
 
-        <!-- ===== Activity Log ===== -->
-        <section class="side-card log-card">
-          <div class="card-head">
-            <h3>Activity Log</h3>
-            <button class="btn-text" id="log-clear">Clear</button>
-          </div>
-          <div class="log" id="log" role="log" aria-live="polite"></div>
-        </section>
       </div>
 
       <footer class="sidebar-footer">

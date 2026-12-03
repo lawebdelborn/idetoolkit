@@ -80,6 +80,7 @@ export namespace config {
 	    lastUsedFolder_F3_ai_dest?: string;
 	    logLevel?: string;
 	    autoCheckUpdates: boolean;
+	    debugMode?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -98,6 +99,7 @@ export namespace config {
 	        this.lastUsedFolder_F3_ai_dest = source["lastUsedFolder_F3_ai_dest"];
 	        this.logLevel = source["logLevel"];
 	        this.autoCheckUpdates = source["autoCheckUpdates"];
+	        this.debugMode = source["debugMode"];
 	    }
 	}
 

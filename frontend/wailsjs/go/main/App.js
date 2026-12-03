@@ -22,8 +22,8 @@ export function DownloadProperty(arg1, arg2, arg3) {
   return window['go']['main']['App']['DownloadProperty'](arg1, arg2, arg3);
 }
 
-export function GeneratePDF(arg1, arg2) {
-  return window['go']['main']['App']['GeneratePDF'](arg1, arg2);
+export function GeneratePDF(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GeneratePDF'](arg1, arg2, arg3);
 }
 
 export function GetActivationState() {
@@ -32,6 +32,10 @@ export function GetActivationState() {
 
 export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
+}
+
+export function GetDebugMode() {
+  return window['go']['main']['App']['GetDebugMode']();
 }
 
 export function GetVersion() {
@@ -80,6 +84,10 @@ export function SelectFolder(arg1, arg2) {
 
 export function SelectSaveFile(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SelectSaveFile'](arg1, arg2, arg3, arg4);
+}
+
+export function SetDebugMode(arg1) {
+  return window['go']['main']['App']['SetDebugMode'](arg1);
 }
 
 export function SuggestDestFolderF3(arg1, arg2) {

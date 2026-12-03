@@ -21,6 +21,7 @@ import (
 	"IdealistaToolkit/internal/config"
 	"IdealistaToolkit/internal/logger"
 	"IdealistaToolkit/internal/pdf"
+	"IdealistaToolkit/internal/photoclean"
 	"IdealistaToolkit/internal/scraper"
 	"IdealistaToolkit/internal/updater"
 	"IdealistaToolkit/internal/version"
@@ -68,9 +69,30 @@ func (a *App) startup(ctx context.Context) {
 	}
 	logger.L().Info("app starting", zap.String("version", AppVersion))
 
-	if _, err := config.Load(); err != nil {
+	if cfg, err := config.Load(); err != nil {
 		logger.L().Warn("config load failed (using defaults)", zap.Error(err))
+	} else {
+		scraper.SetDebugMode(cfg.DebugMode)
 	}
+}
+
+// GetDebugMode reports whether debug mode is on (Settings → Activity Log
+// "debug" checkbox, release 2026-12).
+func (a *App) GetDebugMode() bool {
+	return scraper.DebugMode()
+}
+
+// SetDebugMode turns debug mode on/off and persists it. In debug mode the
+// scraper saves the raw listing HTML as `_debug_raw.html` next to the YAML.
+func (a *App) SetDebugMode(on bool) error {
+	scraper.SetDebugMode(on)
+	logger.L().Info("debug mode changed", zap.Bool("on", on))
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	cfg.DebugMode = on
+	return config.Save(cfg)
 }
 
 // shutdown is wired in main.go via OnShutdown; flush logs.
@@ -134,17 +156,36 @@ func (a *App) DownloadProperty(listingURL, outputFolder, harPath string) (scrape
 // GeneratePDF runs the Function 2 pipeline: read the YAML in sourceFolder,
 // load the JPEGs in `media/`, and write a polished editorial-style A4 PDF
 // to outputPDF. Returns a structured result for the frontend.
-func (a *App) GeneratePDF(sourceFolder, outputPDF string) (pdf.Result, error) {
+//
+// clearWatermarks (release 2026-12, "Clear watermarks" checkbox): before
+// building the PDF, remove the Idealista watermark locally from every photo
+// in `media/`, REPLACING the originals (owner decision 2026-12-03), then
+// build the PDF from them. Free, offline — see internal/photoclean.
+func (a *App) GeneratePDF(sourceFolder, outputPDF string, clearWatermarks bool) (pdf.Result, error) {
 	logger.L().Info("generate pdf requested",
 		zap.String("source", sourceFolder),
 		zap.String("output", outputPDF),
+		zap.Bool("clear_watermarks", clearWatermarks),
 	)
+
+	pdfOpts := []pdf.Option{pdf.WithLogger(logger.L())}
+	if clearWatermarks {
+		if err := a.clearWatermarksForPDF(sourceFolder); err != nil {
+			logger.L().Error("clear watermarks failed", zap.Error(err))
+			runtime.EventsEmit(a.ctx, "pdf:progress", map[string]any{
+				"stage":   "error",
+				"message": "Clear watermarks failed: " + err.Error(),
+			})
+			return pdf.Result{}, err
+		}
+	}
+
 	runtime.EventsEmit(a.ctx, "pdf:progress", map[string]any{
 		"stage":   "start",
 		"message": "Generating PDF...",
 	})
 
-	res, err := pdf.GeneratePDF(sourceFolder, outputPDF, pdf.WithLogger(logger.L()))
+	res, err := pdf.GeneratePDF(sourceFolder, outputPDF, pdfOpts...)
 	if err != nil {
 		logger.L().Error("pdf generation failed", zap.Error(err))
 		runtime.EventsEmit(a.ctx, "pdf:progress", map[string]any{
@@ -169,6 +210,39 @@ func (a *App) GeneratePDF(sourceFolder, outputPDF string) (pdf.Result, error) {
 		_ = config.Save(cfg)
 	}
 	return res, nil
+}
+
+// clearWatermarksForPDF removes the Idealista watermark from the photos in
+// `{sourceFolder}/media` IN PLACE (cleaned photos replace the originals).
+// Progress goes to the frontend as "pdf:progress" events with stage "clean".
+func (a *App) clearWatermarksForPDF(sourceFolder string) error {
+	media := filepath.Join(sourceFolder, "media")
+	runtime.EventsEmit(a.ctx, "pdf:progress", map[string]any{
+		"stage":   "clean",
+		"message": "Clearing watermarks...",
+	})
+	res, err := photoclean.CleanFolder(media, media, func(done, total int, rep photoclean.ImageReport) {
+		ev := map[string]any{"stage": "clean", "current": done, "total": total, "image": rep.Name, "status": rep.Status}
+		if rep.Status == "failed" {
+			ev["message"] = "Clear watermarks: " + rep.Name + " failed — " + rep.Error + " (photo left as is)"
+		}
+		runtime.EventsEmit(a.ctx, "pdf:progress", ev)
+		logger.L().Debug("photoclean",
+			zap.String("image", rep.Name), zap.String("status", rep.Status),
+			zap.Float64("alpha", rep.Alpha), zap.Float64("scale", rep.Scale), zap.Float64("score", rep.Score))
+	})
+	if err != nil {
+		return err
+	}
+	logger.L().Info("watermarks cleared",
+		zap.Int("total", res.Total), zap.Int("cleaned", res.Cleaned),
+		zap.Int("no_watermark", res.NoWatermark), zap.Int("failed", res.Failed))
+	runtime.EventsEmit(a.ctx, "pdf:progress", map[string]any{
+		"stage": "clean-done",
+		"message": fmt.Sprintf("Watermarks cleared — %d of %d photos (%d without watermark, %d failed)",
+			res.Cleaned, res.Total, res.NoWatermark, res.Failed),
+	})
+	return nil
 }
 
 // SuggestPDFOutput returns a sensible default output path for the given

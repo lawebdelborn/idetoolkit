@@ -17,11 +17,13 @@ export function DeletePixelbinAPIKey():Promise<void>;
 
 export function DownloadProperty(arg1:string,arg2:string,arg3:string):Promise<scraper.ScrapeResult>;
 
-export function GeneratePDF(arg1:string,arg2:string):Promise<pdf.Result>;
+export function GeneratePDF(arg1:string,arg2:string,arg3:boolean):Promise<pdf.Result>;
 
 export function GetActivationState():Promise<activation.PublicState>;
 
 export function GetConfig():Promise<config.Config>;
+
+export function GetDebugMode():Promise<boolean>;
 
 export function GetVersion():Promise<string>;
 
@@ -46,6 +48,8 @@ export function SelectFile(arg1:string,arg2:string,arg3:Array<string>):Promise<s
 export function SelectFolder(arg1:string,arg2:string):Promise<string>;
 
 export function SelectSaveFile(arg1:string,arg2:string,arg3:string,arg4:Array<string>):Promise<string>;
+
+export function SetDebugMode(arg1:boolean):Promise<void>;
 
 export function SuggestDestFolderF3(arg1:string,arg2:string):Promise<string>;
 

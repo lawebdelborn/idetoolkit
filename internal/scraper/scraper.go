@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -96,6 +97,16 @@ func ValidateHAR(harPath string) (*ValidateHARResult, error) {
 // The function honours ctx cancellation: if the context is cancelled the
 // in-flight HTTP request is aborted (best-effort) and a context error is
 // returned.
+// debugMode gates debug-only artefacts such as _debug_raw.html. Toggled
+// from the UI (Settings → Activity Log → "debug"), persisted in config.
+var debugMode atomic.Bool
+
+// SetDebugMode turns debug artefacts on/off.
+func SetDebugMode(on bool) { debugMode.Store(on) }
+
+// DebugMode reports whether debug artefacts are enabled.
+func DebugMode() bool { return debugMode.Load() }
+
 func ScrapeProperty(ctx context.Context, listingURL, outputFolder, harPath string, progress ProgressFn) (*ScrapeResult, error) {
 	if listingURL == "" {
 		return nil, errors.New("listing URL is empty")
@@ -157,11 +168,14 @@ func ScrapeProperty(ctx context.Context, listingURL, outputFolder, harPath strin
 	// 5. Parse HTML --------------------------------------------------------
 	emit(ProgressEvent{Stage: "parse_html", Message: "Extracting listing data"})
 
-	// Persist the raw HTML so the user (or Coco) can inspect it if the
-	// parser missed images. Best-effort: errors here do not abort.
-	debugHTMLPath := filepath.Join(propertyDir, "_debug_raw.html")
-	if werr := os.WriteFile(debugHTMLPath, []byte(html), 0o644); werr != nil {
-		logger.L().Warn("could not write _debug_raw.html", zap.Error(werr))
+	// Debug mode only (release 2026-12): persist the raw HTML so the user
+	// (or Coco) can inspect it if the parser missed something. Best-effort:
+	// errors here do not abort.
+	if DebugMode() {
+		debugHTMLPath := filepath.Join(propertyDir, "_debug_raw.html")
+		if werr := os.WriteFile(debugHTMLPath, []byte(html), 0o644); werr != nil {
+			logger.L().Warn("could not write _debug_raw.html", zap.Error(werr))
+		}
 	}
 
 	property, imageURLs, err := ParseProperty(html, listingURL)

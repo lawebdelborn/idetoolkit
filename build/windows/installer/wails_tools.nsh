@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "IdealistaToolkit"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "2026.5.30"
+    !define INFO_PRODUCTVERSION "2026.12.3"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "Copyright © 2026 Salvatore"
