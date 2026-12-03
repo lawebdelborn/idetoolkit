@@ -1424,6 +1424,8 @@ async function runApplyUpdate() {
   if (res.ok) {
     log("Updates: " + res.restartHint, "success");
     alert(res.restartHint);
+    // Release 2026-12-04: installer fallback — close so it can overwrite us.
+    if (res.installerLaunched) Quit();
   } else {
     log("Updates: " + res.errorMessage, "error");
     alert(res.errorMessage || "Update failed.");

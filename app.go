@@ -726,6 +726,11 @@ type ApplyResult struct {
 	OK           bool   `json:"ok"`
 	RestartHint  string `json:"restartHint"`  // friendly "restart to apply" text
 	ErrorMessage string `json:"errorMessage"` // "" unless OK == false
+	// InstallerLaunched (release 2026-12-04): the program could not replace
+	// itself (Program Files without admin rights), so the release installer
+	// was downloaded, verified and launched. The frontend must close the app
+	// so the installer can overwrite the .exe.
+	InstallerLaunched bool `json:"installerLaunched"`
 }
 
 func (a *App) ApplyUpdate() ApplyResult {
@@ -746,7 +751,28 @@ func (a *App) ApplyUpdate() ApplyResult {
 		runtime.EventsEmit(a.ctx, "updater:progress", int(ratio*100+0.5))
 	}
 
-	if err := updater.DownloadAndApply(updater.DefaultConfig, rel, progress); err != nil {
+	err = updater.DownloadAndApply(updater.DefaultConfig, rel, progress)
+	if errors.Is(err, updater.ErrNeedsElevation) {
+		// Installed in a protected folder (Program Files): hand over to the
+		// installer, which asks Windows for permission and overwrites us.
+		log.Info("updater: install folder not writable, falling back to installer", zap.Error(err))
+		path, ierr := updater.DownloadInstaller(updater.DefaultConfig, rel, progress)
+		if ierr != nil {
+			log.Error("updater: installer download failed", zap.Error(ierr))
+			return ApplyResult{ErrorMessage: friendlyUpdaterError(ierr)}
+		}
+		if lerr := openWithDefaultApp(path); lerr != nil {
+			log.Error("updater: could not launch installer", zap.String("path", path), zap.Error(lerr))
+			return ApplyResult{ErrorMessage: "Couldn't start the installer — download it from the GitHub releases page"}
+		}
+		log.Info("updater: installer launched", zap.String("path", path), zap.String("to", rel.TagName))
+		return ApplyResult{
+			OK:                true,
+			InstallerLaunched: true,
+			RestartHint:       fmt.Sprintf("The installer for %s is starting. The program will now close — accept the Windows prompt and follow the installer to finish the update.", rel.TagName),
+		}
+	}
+	if err != nil {
 		log.Error("updater: apply failed", zap.Error(err))
 		return ApplyResult{
 			ErrorMessage: friendlyUpdaterError(err),

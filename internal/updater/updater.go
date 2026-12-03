@@ -21,13 +21,17 @@
 package updater
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,15 +53,20 @@ type Config struct {
 	Repo         string
 	AssetName    string
 	ChecksumName string
+	// InstallerName is the NSIS installer attached to each release. Used as
+	// the fallback when the running .exe can't replace itself (installed in
+	// Program Files without admin rights — release 2026-12-04).
+	InstallerName string
 }
 
 // DefaultConfig is what the running binary uses out of the box. It is
 // declared as a var (not const) so tests can swap it in-place.
 var DefaultConfig = Config{
-	Owner:        "lawebdelborn",
-	Repo:         "idetoolkit",
-	AssetName:    "idealistatoolkit.exe",
-	ChecksumName: "checksums.txt",
+	Owner:         "lawebdelborn",
+	Repo:          "idetoolkit",
+	AssetName:     "idealistatoolkit.exe",
+	ChecksumName:  "checksums.txt",
+	InstallerName: "IdealistaToolkit-amd64-installer.exe",
 }
 
 // Release is the minimal subset of the GitHub Releases payload we care
@@ -102,6 +111,17 @@ func joinAssetNames(as []Asset) string {
 // for both the JSON API call and the binary download — the .exe is ~30 MB
 // and the user clicked a button, they're already waiting.
 var httpClient = &http.Client{Timeout: 30 * time.Second}
+
+// downloadClient is used for the binaries (30 MB .exe, 14 MB installer):
+// a 30 s overall timeout is too tight on slow connections.
+var downloadClient = &http.Client{Timeout: 10 * time.Minute}
+
+// ErrNeedsElevation means the new binary was downloaded and verified but
+// could not be written next to the running .exe (typically Program Files
+// without admin rights). Nothing was changed; the caller should fall back
+// to DownloadInstaller + launching the installer, which asks Windows for
+// permission itself.
+var ErrNeedsElevation = errors.New("install folder is not writable without admin rights")
 
 // CheckLatestRelease fetches the latest release metadata for cfg.Owner/
 // cfg.Repo. Returns the release or an error. Network failures and HTTP
@@ -203,9 +223,55 @@ func DownloadAndApply(cfg Config, rel Release, progress func(float64)) error {
 		if rerr := selfupdate.RollbackError(err); rerr != nil {
 			return fmt.Errorf("apply update AND rollback failed (manual reinstall needed): %w", rerr)
 		}
+		if isPermissionError(err) {
+			return fmt.Errorf("%w: %v", ErrNeedsElevation, err)
+		}
 		return fmt.Errorf("apply update (rolled back to previous binary): %w", err)
 	}
 	return nil
+}
+
+// isPermissionError reports whether err is an "access denied" kind of error
+// (Windows reports it as "Access is denied." wrapped in *fs.PathError).
+func isPermissionError(err error) bool {
+	if errors.Is(err, fs.ErrPermission) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "access is denied") || strings.Contains(msg, "permission denied")
+}
+
+// DownloadInstaller downloads the release's installer to the temp folder,
+// verifies its SHA256 against checksums.txt and returns its path. The
+// checksums file MUST contain a line for the installer — we refuse to run
+// an unverified installer.
+func DownloadInstaller(cfg Config, rel Release, progress func(float64)) (string, error) {
+	asset, err := rel.FindAsset(cfg.InstallerName)
+	if err != nil {
+		return "", err
+	}
+	checksumAsset, err := rel.FindAsset(cfg.ChecksumName)
+	if err != nil {
+		return "", fmt.Errorf("checksum asset missing — refuse to run installer without integrity check: %w", err)
+	}
+	expected, err := fetchExpectedChecksum(checksumAsset.BrowserDownloadURL, cfg.InstallerName)
+	if err != nil {
+		return "", fmt.Errorf("read checksum: %w", err)
+	}
+	data, err := fetchBinary(asset.BrowserDownloadURL, asset.Size, progress)
+	if err != nil {
+		return "", fmt.Errorf("download installer: %w", err)
+	}
+	sum := sha256.Sum256(data)
+	if !bytes.Equal(sum[:], expected) {
+		return "", errors.New("installer checksum mismatch — update aborted")
+	}
+	name := fmt.Sprintf("IdealistaToolkit-setup-%s.exe", normalizeTag(rel.TagName))
+	path := filepath.Join(os.TempDir(), name)
+	if err := os.WriteFile(path, data, 0o755); err != nil {
+		return "", fmt.Errorf("save installer: %w", err)
+	}
+	return path, nil
 }
 
 // fetchExpectedChecksum downloads the checksums.txt file from the release
@@ -260,7 +326,7 @@ func fetchExpectedChecksum(url, assetName string) ([]byte, error) {
 // io.Reader and a binary of ~30 MB is fine — Go's GC will reclaim it
 // after Apply returns.
 func fetchBinary(url string, expectedSize int64, progress func(float64)) ([]byte, error) {
-	resp, err := httpClient.Get(url)
+	resp, err := downloadClient.Get(url)
 	if err != nil {
 		return nil, err
 	}
